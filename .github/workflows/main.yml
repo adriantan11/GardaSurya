@@ -18,15 +18,21 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Extract Android project
+      - name: Find and extract project
         run: |
-          unzip -q GardaSurya_Android_Project.zip -d extracted
-          SETTINGS_FILE=$(find extracted -type f -name settings.gradle | head -n 1)
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "settings.gradle tidak ditemukan"
+          ZIP=$(find . -maxdepth 3 -name "GardaSurya_Android_Project_HP.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "File ZIP proyek tidak ditemukan"
             exit 1
           fi
-          PROJECT_DIR="${SETTINGS_FILE%/settings.gradle}"
+          mkdir extracted
+          unzip -q "$ZIP" -d extracted
+          SETTINGS=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "File settings.gradle tidak ditemukan"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Setup Java
@@ -42,14 +48,18 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
 
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
-      - name: Upload APK
+      - name: Save APK
         uses: actions/upload-artifact@v4
         with:
           name: GardaSurya-APK
